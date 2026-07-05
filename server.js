@@ -10,10 +10,26 @@ const app = express();
 
 // Reuse one QuoteContext across requests (Longbridge rate limit: ~10 calls/sec).
 // If creation fails (bad/expired token), reset so the next request retries.
+function buildConfig() {
+  const appKey = process.env.LONGBRIDGE_APP_KEY;
+  const appSecret = process.env.LONGBRIDGE_APP_SECRET;
+  const accessToken = process.env.LONGBRIDGE_ACCESS_TOKEN;
+  if (!appKey || !appSecret || !accessToken) {
+    throw new Error('Missing LONGBRIDGE_APP_KEY / APP_SECRET / ACCESS_TOKEN env vars');
+  }
+  if (typeof Config.fromApiKey === 'function') {
+    return Config.fromApiKey(appKey, appSecret, accessToken);
+  }
+  if (typeof Config.fromEnv === 'function') {
+    return Config.fromEnv();
+  }
+  return new Config({ appKey, appSecret, accessToken });
+}
+
 let ctxPromise = null;
 function getCtx() {
   if (!ctxPromise) {
-    ctxPromise = QuoteContext.new(Config.fromEnv()).catch((err) => {
+    ctxPromise = QuoteContext.new(buildConfig()).catch((err) => {
       ctxPromise = null;
       throw err;
     });
